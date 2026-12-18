@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#1687d9">
+  <title>Amir Chat</title>
+  <style>
+    :root{--blue:#1687d9;--blue2:#0875c2;--bg:#eef3f8;--panel:#fff;--text:#17212b;--muted:#718096;--line:#e4eaf0;--mine:#d9f2ff;--other:#fff;--danger:#c62828}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:Tahoma,Arial,sans-serif;color:var(--text)}
+    button,input{font:inherit}button{cursor:pointer;border:0;border-radius:12px;padding:12px 16px;background:var(--blue);color:white;font-weight:700}
+    button:disabled{opacity:.55;cursor:not-allowed}.secondary{background:#eaf4fc;color:#1269a5}.danger{background:#fff0f0;color:var(--danger)}
+    .shell{max-width:1100px;margin:22px auto;padding:0 14px}.brand{display:flex;align-items:center;gap:10px;color:#fff;background:linear-gradient(120deg,#1687d9,#0868b2);padding:17px 20px;border-radius:18px 18px 0 0}
+    .brand .logo{font-size:27px}.brand h1{font-size:21px;margin:0}.brand small{margin-right:auto;opacity:.9}
+    .auth,.app{background:var(--panel);border:1px solid var(--line);box-shadow:0 8px 28px #23384d0b}
+    .auth{max-width:440px;margin:30px auto;padding:24px;border-radius:18px}.auth h2{margin:0 0 8px}.hint{color:var(--muted);font-size:13px;line-height:1.8;margin:8px 0 18px}
+    label{display:block;font-size:13px;font-weight:700;margin:14px 0 7px}input{width:100%;padding:13px;border:1px solid #d7e0e8;border-radius:11px;outline:none;background:#fff}input:focus{border-color:var(--blue);box-shadow:0 0 0 3px #1687d91c}
+    .row{display:flex;gap:9px}.row>*{flex:1}.tabs{display:flex;gap:8px;margin-bottom:18px}.tabs button{flex:1}.tabs .active{background:var(--blue2);color:white}.tabs button:not(.active){background:#edf4fa;color:#37627f}
+    .status{min-height:24px;margin-top:12px;font-size:13px;color:var(--muted);line-height:1.7}.status.error{color:var(--danger)}.status.ok{color:#16804a}
+    .app{border-radius:0 0 18px 18px;overflow:hidden;display:grid;grid-template-columns:320px 1fr;min-height:650px}
+    .side{border-left:1px solid var(--line);display:flex;flex-direction:column;min-width:0}.me{padding:15px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:9px}.avatar{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:#d9efff;color:#0875c2;font-weight:700}.meinfo{min-width:0;flex:1}.meinfo b{display:block;overflow:hidden;text-overflow:ellipsis}.meinfo small{color:var(--muted)}
+    .side-actions{padding:13px;border-bottom:1px solid var(--line)}.side-actions input{margin-bottom:8px}.section-title{padding:12px 15px 5px;color:var(--muted);font-size:12px;font-weight:700}
+    .results{overflow:auto;max-height:230px}.person{display:flex;align-items:center;gap:10px;width:100%;text-align:right;border-radius:0;background:white;color:var(--text);padding:12px 15px;border-bottom:1px solid #f0f3f6}.person:hover,.person.selected{background:#edf7ff}.person span:last-child{min-width:0}.person small{display:block;color:var(--muted);margin-top:4px}
+    .chat{display:flex;flex-direction:column;min-width:0;min-height:650px}.chat-head{padding:14px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}.chat-head small{display:block;color:var(--muted);margin-top:4px}
+    .messages{flex:1;overflow:auto;padding:20px;background-color:#f5f8fb;background-image:radial-gradient(#dce7f0 0.7px,transparent .7px);background-size:18px 18px;display:flex;flex-direction:column;gap:9px;min-height:420px}
+    .bubble{max-width:min(78%,520px);padding:10px 13px;border-radius:15px;background:var(--other);box-shadow:0 1px 2px #14253612;align-self:flex-start;line-height:1.7;overflow-wrap:anywhere}.bubble.mine{align-self:flex-end;background:var(--mine)}.time{display:block;font-size:10px;color:#718096;text-align:left;margin-top:3px}
+    .composer{display:flex;gap:9px;padding:13px;border-top:1px solid var(--line);background:#fff}.composer input{flex:1}.empty{margin:auto;text-align:center;color:var(--muted);line-height:2;padding:24px}.hidden{display:none!important}
+    footer{font-size:11px;color:var(--muted);text-align:center;padding:14px}
+    @media(max-width:720px){.shell{margin:0;padding:0}.brand{border-radius:0}.app{grid-template-columns:1fr;min-height:calc(100vh - 68px);border-radius:0}.side{border-left:0;border-bottom:1px solid var(--line)}.results{max-height:150px}.chat{min-height:55vh}.messages{min-height:300px}.chat-head{padding:11px 14px}.auth{margin:20px 14px}.bubble{max-width:88%}}
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="brand"><span class="logo">✉</span><h1>Amir Chat</h1><small>پیام‌رسان خصوصی</small></header>
+
+    <section id="authBox" class="auth">
+      <h2>ورود به Amir Chat</h2>
+      <p class="hint">برای استفاده، نام کاربری و رمز عبور بسازید یا وارد حساب خود شوید.</p>
+      <div class="tabs">
+        <button id="loginTab" class="active" type="button">ورود</button>
+        <button id="signupTab" type="button">ثبت‌نام</button>
+      </div>
+      <form id="authForm">
+        <label for="username">نام کاربری</label>
+        <input id="username" autocomplete="username" minlength="3" maxlength="20" placeholder="مثلاً amir_123" required>
+        <label for="password">رمز عبور</label>
+        <input id="password" type="password" autocomplete="current-password" minlength="8" placeholder="حداقل ۸ نویسه" required>
+        <p id="signupNote" class="hint hidden">نام کاربری فقط شامل حروف انگلیسی کوچک، عدد و زیرخط باشد.</p>
+        <button id="authSubmit" type="submit" style="width:100%">ورود</button>
+      </form>
+      <div id="authStatus" class="status" role="status"></div>
+    </section>
+
+    <section id="appBox" class="hidden">
+      <div class="app">
+        <aside class="side">
+          <div class="me">
+            <div class="avatar">A</div>
+            <div class="meinfo"><b id="myName">کاربر</b><small>حساب شما</small></div>
+            <button id="logoutBtn" class="secondary" type="button">خروج</button>
+          </div>
+          <div class="side-actions">
+            <input id="searchUser" placeholder="جست‌وجوی نام کاربری..." maxlength="20">
+            <button id="searchBtn" type="button" style="width:100%">جست‌وجو</button>
+          </div>
+          <div class="section-title">نتیجه جست‌وجو</div>
+          <div id="searchResults" class="results"><div class="empty">نام کاربری را جست‌وجو کنید.</div></div>
+          <div class="section-title">گفت‌وگوی انتخاب‌شده</div>
+          <div id="selectedUser" class="results"><div class="empty">هنوز گفت‌وگویی انتخاب نشده است.</div></div>
+        </aside>
+        <section class="chat">
+          <div class="chat-head">
+            <div class="avatar">✉</div>
+            <div><b id="chatName">Amir Chat</b><small id="chatSub">برای شروع، یک نام کاربری جست‌وجو کنید.</small></div>
+          </div>
+          <div id="messages" class="messages"><div class="empty">به Amir Chat خوش آمدید.<br>برای شروع، نام کاربری مخاطب را جست‌وجو کنید.</div></div>
+          <form id="sendForm" class="composer">
+            <input id="messageInput" maxlength="2000" placeholder="پیام خود را بنویسید..." autocomplete="off" disabled>
+            <button id="sendBtn" type="submit" disabled>ارسال</button>
+          </form>
+        </section>
+      </div>
+    </section>
+    <footer>Amir Chat · پیام‌ها فقط برای فرستنده و گیرنده قابل مشاهده‌اند، مشروط به تنظیم صحیح سیاست‌های امنیتی پایگاه داده.</footer>
+  </main>
+
+  <script type="module">
+    import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+
+    const SUPABASE_URL = 'https://hywmzoymlbxluirzqwxh.supabase.co';
+    const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_ufuZB1wsB5sLK_3qZRNWyg_wZDRCDqK';
+    const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+
+    const $ = (id) => document.getElementById(id);
+    let mode = 'login';
+    let currentUser = null;
+    let currentProfile = null;
+    let activeContact = null;
+    let realtimeChannel = null;
+    let refreshTimer = null;
+
+    function status(el, message, type='') {
+      el.textContent = message;
+      el.className = 'status ' + type;
+    }
+    function cleanUsername(value) { return value.trim().toLowerCase(); }
+    function validUsername(value) { return /^[a-z0-9_]{3,20}$/.test(value); }
+    // Supabase email/password Auth is used internally; users only enter a username.
+    // example.com is reserved for examples and is not a real mailbox.
+    function internalLogin(value) { return `${value}@amirchat.example.com`; }
+
+    $('loginTab').addEventListener('click', () => setMode('login'));
+    $('signupTab').addEventListener('click', () => setMode('signup'));
+    function setMode(next) {
+      mode = next;
+      $('loginTab').classList.toggle('active', mode === 'login');
+      $('signupTab').classList.toggle('active', mode === 'signup');
+      $('authSubmit').textContent = mode === 'login' ? 'ورود' : 'ساخت حساب';
+      $('signupNote').classList.toggle('hidden', mode !== 'signup');
+      $('password').autocomplete = mode === 'login' ? 'current-password' : 'new-password';
+      status($('authStatus'), '');
+    }
+
+    $('authForm').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const username = cleanUsername($('username').value);
+      const password = $('password').value;
+      status($('authStatus'), 'در حال بررسی...');
+      $('authSubmit').disabled = true;
+      try {
+        if (!validUsername(username)) throw new Error('نام کاربری باید ۳ تا ۲۰ نویسه و فقط شامل حروف انگلیسی کوچک، عدد یا _ باشد.');
+        if (password.length < 8) throw new Error('رمز عبور باید حداقل ۸ نویسه باشد.');
+        const email = internalLogin(username);
+        if (mode === 'signup') {
+          const { data, error } = await supabase.auth.signUp({
+            email, password, options: { data: { username } }
+          });
+          if (error) throw error;
+          if (!data.session) {
+            status($('authStatus'), 'حساب ایجاد شد، اما نشست ورود ساخته نشد. تنظیم Confirm email را در Supabase خاموش و دوباره بررسی کنید.', 'error');
+            return;
+          }
+          await enterApp(data.session.user);
+        } else {
+          const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+          if (error) throw error;
+          await enterApp(data.user);
+        }
+      } catch (err) {
+        let message = err?.message || 'خطای نامشخص';
+        if (/already registered|already been registered|user already registered/i.test(message)) message = 'این نام کاربری قبلاً ثبت شده است.';
+        if (/Invalid login credentials/i.test(message)) message = 'نام کاربری یا رمز عبور درست نیست.';
+        status($('authStatus'), message, 'error');
+      } finally {
+        $('authSubmit').disabled = false;
+      }
+    });
+
+    async function enterApp(user) {
+      currentUser = user;
+      const { data: profile, error } = await supabase.from('profiles').select('id, username').eq('id', user.id).maybeSingle();
+      if (error) throw new Error('دریافت پروفایل ناموفق بود: ' + error.message);
+      if (!profile) throw new Error('پروفایل کاربر ساخته نشده است. تریگر ثبت‌نام در پایگاه داده را بررسی کنید.');
+      currentProfile = profile;
+      $('myName').textContent = '@' + profile.username;
+      $('authBox').classList.add('hidden');
+      $('appBox').classList.remove('hidden');
+      await loadRecentContact();
+      subscribeRealtime();
+    }
+
+    async function loadRecentContact() {
+      const { data, error } = await supabase.from('messages')
+        .select('sender_id, receiver_id, created_at')
+        .or(`sender_id.eq.${currentUser.id},receiver_id.eq.${currentUser.id}`)
+        .order('created_at', { ascending: false }).limit(100);
+      if (error) return;
+      const otherIds = [...new Set((data || []).map(m => m.sender_id === currentUser.id ? m.receiver_id : m.sender_id))];
+      if (!otherIds.length) return;
+      const { data: people } = await supabase.from('profiles').select('id,username').in('id', otherIds);
+      if (people?.length) {
+        const p = people[0];
+        $('selectedUser').innerHTML = '';
+        $('selectedUser').append(makePerson(p, false));
+      }
+    }
+
+    function makePerson(person, selected=true) {
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'person';
+      const avatar = document.createElement('span'); avatar.className = 'avatar'; avatar.textContent = (person.username || '?').slice(0,1).toUpperCase();
+      const info = document.createElement('span');
+      const name = document.createElement('b'); name.textContent = '@' + person.username;
+      const sub = document.createElement('small'); sub.textContent = 'شروع گفت‌وگوی خصوصی';
+      info.append(name, sub); btn.append(avatar, info);
+      btn.addEventListener('click', () => openConversation(person));
+      return btn;
+    }
+
+    $('searchBtn').addEventListener('click', searchUsers);
+    $('searchUser').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); searchUsers(); } });
+    async function searchUsers() {
+      const username = cleanUsername($('searchUser').value);
+      const box = $('searchResults'); box.innerHTML = '';
+      if (!validUsername(username)) { box.textContent = 'نام کاربری معتبر وارد کنید (۳ تا ۲۰ نویسه).'; return; }
+      const { data, error } = await supabase.from('profiles').select('id,username')
+        .ilike('username', username).neq('id', currentUser.id).limit(10);
+      if (error) { box.textContent = 'جست‌وجو ناموفق بود: ' + error.message; return; }
+      if (!data?.length) { box.textContent = 'کاربری با این نام پیدا نشد.'; return; }
+      data.forEach(person => box.append(makePerson(person)));
+    }
+
+    async function openConversation(person) {
+      activeContact = person;
+      $('chatName').textContent = '@' + person.username;
+      $('chatSub').textContent = 'گفت‌وگوی خصوصی';
+      $('messageInput').disabled = false; $('sendBtn').disabled = false;
+      $('selectedUser').innerHTML = ''; $('selectedUser').append(makePerson(person));
+      await loadMessages();
+    }
+
+    async function loadMessages() {
+      if (!activeContact) return;
+      const { data, error } = await supabase.from('messages').select('id,sender_id,receiver_id,body,created_at')
+        .or(`and(sender_id.eq.${currentUser.id},receiver_id.eq.${activeContact.id}),and(sender_id.eq.${activeContact.id},receiver_id.eq.${currentUser.id})`)
+        .order('created_at', { ascending: true }).limit(300);
+      if (error) { $('messages').textContent = 'دریافت پیام‌ها ناموفق بود: ' + error.message; return; }
+      renderMessages(data || []);
+    }
+
+    function renderMessages(items) {
+      const box = $('messages'); box.innerHTML = '';
+      if (!items.length) { box.innerHTML = '<div class="empty">هنوز پیامی وجود ندارد.<br>اولین پیام را بفرستید.</div>'; return; }
+      items.forEach(item => {
+        const bubble = document.createElement('div');
+        bubble.className = 'bubble' + (item.sender_id === currentUser.id ? ' mine' : '');
+        const body = document.createElement('div'); body.textContent = item.body;
+        const time = document.createElement('small'); time.className = 'time';
+        time.textContent = new Date(item.created_at).toLocaleTimeString('fa-IR', {hour:'2-digit',minute:'2-digit'});
+        bubble.append(body, time); box.append(bubble);
+      });
+      box.scrollTop = box.scrollHeight;
+    }
+
+    $('sendForm').addEventListener('submit', async event => {
+      event.preventDefault();
+      if (!activeContact) return;
+      const body = $('messageInput').value.trim();
+      if (!body || body.length > 2000) return;
+      $('sendBtn').disabled = true;
+      const { error } = await supabase.from('messages').insert({
+        sender_id: currentUser.id, receiver_id: activeContact.id, body
+      });
+      $('sendBtn').disabled = false;
+      if (error) { alert('ارسال پیام ناموفق بود: ' + error.message); return; }
+      $('messageInput').value = '';
+      await loadMessages();
+    });
+
+    function subscribeRealtime() {
+      if (realtimeChannel) supabase.removeChannel(realtimeChannel);
+      realtimeChannel = supabase.channel('amir-chat-' + currentUser.id)
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, payload => {
+          const m = payload.new;
+          if (activeContact && ((m.sender_id === currentUser.id && m.receiver_id === activeContact.id) ||
+              (m.sender_id === activeContact.id && m.receiver_id === currentUser.id))) loadMessages();
+        }).subscribe();
+      if (refreshTimer) clearInterval(refreshTimer);
+      // Fallback refresh also works if Realtime publication has not been enabled.
+      refreshTimer = setInterval(() => { if (activeContact) loadMessages(); }, 6000);
+    }
+
+    $('logoutBtn').addEventListener('click', async () => {
+      if (refreshTimer) clearInterval(refreshTimer);
+      if (realtimeChannel) await supabase.removeChannel(realtimeChannel);
+      await supabase.auth.signOut();
+      currentUser = currentProfile = activeContact = null;
+      $('appBox').classList.add('hidden'); $('authBox').classList.remove('hidden');
+      $('messages').innerHTML = '<div class="empty">برای شروع، یک نام کاربری جست‌وجو کنید.</div>';
+      $('searchResults').innerHTML = '<div class="empty">نام کاربری را جست‌وجو کنید.</div>';
+      $('selectedUser').innerHTML = '<div class="empty">هنوز گفت‌وگویی انتخاب نشده است.</div>';
+      $('messageInput').disabled = true; $('sendBtn').disabled = true;
+      status($('authStatus'), 'با موفقیت خارج شدید.', 'ok');
+    });
+
+    const { data: sessionData } = await supabase.auth.getSession();
+    if (sessionData.session?.user) {
+      try { await enterApp(sessionData.session.user); }
+      catch (err) { status($('authStatus'), err.message, 'error'); }
+    }
+  </script>
+</body>
+</html>
