@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101827">
+  <title>Amir Chat | بازی آنلاین دوز</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;background:#101827;color:#f8fafc;font-family:Tahoma,Arial,sans-serif;text-align:center;padding:18px}
+    .container{width:100%;max-width:440px;margin:28px auto}
+    h1{color:#38bdf8;margin-bottom:8px}
+    .subtitle{color:#cbd5e1;margin-top:0}
+    .panel{background:#1e293b;padding:20px;border-radius:18px;margin:16px 0;box-shadow:0 10px 30px #0003}
+    input,button{width:100%;padding:14px;margin:7px 0;border:0;border-radius:10px;font-size:16px}
+    input{background:#f8fafc;color:#0f172a}
+    button{background:#0284c7;color:white;font-weight:bold;cursor:pointer}
+    button:disabled{opacity:.55;cursor:not-allowed}
+    .secondary{background:#475569}
+    .board{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:18px auto;max-width:330px}
+    .cell{aspect-ratio:1;background:#334155;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:clamp(42px,14vw,62px);font-weight:bold;color:#38bdf8;cursor:pointer;user-select:none}
+    .cell.o{color:#fbbf24}
+    #status{font-size:17px;color:#facc15;min-height:28px;margin:14px 0}
+    .hidden{display:none!important}
+    .small{color:#94a3b8;font-size:12px;line-height:1.8}
+    .code{font-size:22px;letter-spacing:3px;color:#86efac;font-weight:bold}
+    hr{border:0;border-top:1px solid #475569;margin:18px 0}
+  </style>
+</head>
+<body>
+  <main class="container">
+    <h1>🎮 Amir Chat</h1>
+    <p class="subtitle">بازی آنلاین دوز</p>
+
+    <section class="panel" id="menu">
+      <input id="player" maxlength="24" placeholder="نام بازیکن">
+      <button id="createBtn" type="button">ساخت اتاق جدید</button>
+      <hr>
+      <input id="roomCode" maxlength="8" placeholder="کد اتاق">
+      <button id="joinBtn" type="button">ورود به اتاق</button>
+      <p class="small">برای بازی دونفره، یک نفر اتاق بسازد و نفر دوم با کد آن وارد شود.</p>
+    </section>
+
+    <section class="panel hidden" id="game">
+      <p>کد اتاق: <span class="code" id="roomCodeLabel"></span></p>
+      <p id="players"></p>
+      <div id="status">در حال اتصال...</div>
+      <div class="board" id="board" aria-label="صفحه بازی دوز"></div>
+      <button id="restartBtn" type="button">شروع دوباره</button>
+      <button id="exitBtn" class="secondary" type="button">خروج از بازی</button>
+    </section>
+    <p class="small">برای اتصال، اینترنت و دسترسی‌های جدول game_rooms در Supabase لازم است.</p>
+  </main>
+
+<script>
+(() => {
+  // اطلاعات پروژه Supabase
+  const SUPABASE_URL = "https://hywmzoymlbxluirzqwxh.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_ufuZB1wsB5sLK_3qZRNWyg_wZDRCDqK";
+
+  const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+  let room = null;
+  let playerName = "";
+  let mySymbol = "";
+  let channel = null;
+  let busy = false;
+
+  const $ = id => document.getElementById(id);
+  const emptyBoard = () => ["","","","","","","","",""];
+
+  function codeGenerator() {
+    return Math.random().toString(36).slice(2, 8).toUpperCase();
+  }
+
+  function showError(message) {
+    alert(message || "خطایی رخ داد. دوباره تلاش کن.");
+  }
+
+  function getWinner(board) {
+    const lines = [
+      [0,1,2],[3,4,5],[6,7,8],
+      [0,3,6],[1,4,7],[2,5,8],
+      [0,4,8],[2,4,6]
+    ];
+    for (const [a,b,c] of lines) {
+      if (board[a] && board[a] === board[b] && board[a] === board[c]) return board[a];
+    }
+    return null;
+  }
+
+  function normalizeBoard(value) {
+    return Array.isArray(value) && value.length === 9 ? value : emptyBoard();
+  }
+
+  function render() {
+    if (!room) return;
+    const board = normalizeBoard(room.board);
+    $("roomCodeLabel").textContent = room.room_code;
+    $("players").textContent =
+      `❌ ${room.host_name || "بازیکن ۱"}  |  ⭕ ${room.guest_name || "در انتظار بازیکن دوم"}`;
+
+    const boardEl = $("board");
+    boardEl.innerHTML = "";
+    board.forEach((value, index) => {
+      const cell = document.createElement("button");
+      cell.type = "button";
+      cell.className = "cell" + (value === "O" ? " o" : "");
+      cell.textContent = value;
+      cell.setAttribute("aria-label", `خانه ${index + 1}`);
+      cell.disabled = Boolean(value) || room.status !== "playing" ||
+        room.current_turn !== mySymbol || Boolean(getWinner(board)) || board.every(Boolean);
+      cell.addEventListener("click", () => makeMove(index));
+      boardEl.appendChild(cell);
+    });
+
+    const winner = getWinner(board);
+    if (winner) {
+      $("status").textContent = winner === mySymbol ? "🎉 شما برنده شدید!" : "بازیکن مقابل برنده شد.";
+    } else if (board.every(Boolean)) {
+      $("status").textContent = "بازی مساوی شد!";
+    } else if (room.status === "waiting") {
+      $("status").textContent = "منتظر ورود بازیکن دوم هستیم...";
+    } else if (room.status === "finished") {
+      $("status").textContent = "بازی تمام شده است.";
+    } else {
+      $("status").textContent = room.current_turn === mySymbol ? "نوبت شماست." : "نوبت بازیکن مقابل است.";
+    }
+  }
+
+  function enterGame() {
+    $("menu").classList.add("hidden");
+    $("game").classList.remove("hidden");
+    render();
+  }
+
+  function subscribeToRoom() {
+    if (channel) db.removeChannel(channel);
+    channel = db.channel("game-room-" + room.id)
+      .on("postgres_changes", {
+        event: "UPDATE",
+        schema: "public",
+        table: "game_rooms",
+        filter: "id=eq." + room.id
+      }, payload => {
+        room = payload.new;
+        render();
+      })
+      .subscribe();
+  }
+
+  async function createRoom() {
+    playerName = $("player").value.trim();
+    if (!playerName) return showError("اول نام بازیکن را وارد کن.");
+
+    $("createBtn").disabled = true;
+    try {
+      const { data, error } = await db.from("game_rooms").insert({
+        room_code: codeGenerator(),
+        game: "tic-tac-toe",
+        host_name: playerName,
+        guest_name: null,
+        board: emptyBoard(),
+        current_turn: "X",
+        status: "waiting"
+      }).select().single();
+
+      if (error) throw error;
+      room = data;
+      mySymbol = "X";
+      enterGame();
+      subscribeToRoom();
+    } catch (error) {
+      showError("ساخت اتاق ناموفق بود: " + error.message);
+    } finally {
+      $("createBtn").disabled = false;
+    }
+  }
+
+  async function joinRoom() {
+    playerName = $("player").value.trim();
+    const code = $("roomCode").value.trim().toUpperCase();
+    if (!playerName || !code) return showError("نام بازیکن و کد اتاق را وارد کن.");
+
+    $("joinBtn").disabled = true;
+    try {
+      const { data: found, error } = await db.from("game_rooms")
+        .select("*").eq("room_code", code).maybeSingle();
+
+      if (error) throw error;
+      if (!found) throw new Error("اتاقی با این کد پیدا نشد.");
+      if (found.guest_name) throw new Error("این اتاق قبلاً پر شده است.");
+      if (found.status !== "waiting") throw new Error("این اتاق در حال بازی است.");
+
+      const { data: updated, error: updateError } = await db.from("game_rooms")
+        .update({ guest_name: playerName, status: "playing" })
+        .eq("id", found.id)
+        .eq("status", "waiting")
+        .is("guest_name", null)
+        .select().maybeSingle();
+
+      if (updateError) throw updateError;
+      if (!updated) throw new Error("ورود هم‌زمان بازیکن دیگری انجام شد؛ دوباره تلاش کن.");
+
+      room = updated;
+      mySymbol = "O";
+      enterGame();
+      subscribeToRoom();
+    } catch (error) {
+      showError("ورود به اتاق ناموفق بود: " + error.message);
+    } finally {
+      $("joinBtn").disabled = false;
+    }
+  }
+
+  async function makeMove(index) {
+    if (!room || busy || room.status !== "playing") return;
+    const board = normalizeBoard(room.board);
+    if (room.current_turn !== mySymbol || board[index] || getWinner(board) || board.every(Boolean)) return;
+
+    busy = true;
+    const nextBoard = [...board];
+    nextBoard[index] = mySymbol;
+    const isFinished = Boolean(getWinner(nextBoard)) || nextBoard.every(Boolean);
+
+    try {
+      const { data, error } = await db.from("game_rooms")
+        .update({
+          board: nextBoard,
+          current_turn: mySymbol === "X" ? "O" : "X",
+          status: isFinished ? "finished" : "playing"
+        })
+        .eq("id", room.id)
+        .eq("current_turn", mySymbol)
+        .eq("status", "playing")
+        .select().maybeSingle();
+
+      if (error) throw error;
+      if (data) {
+        room = data;
+        render();
+      } else {
+        showError("حرکت ثبت نشد. صفحه را تازه‌سازی کن و دوباره وضعیت را ببین.");
+      }
+    } catch (error) {
+      showError("ثبت حرکت ناموفق بود: " + error.message);
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function restartGame() {
+    if (!room) return;
+    if (mySymbol !== "X") return showError("فعلاً فقط سازنده اتاق می‌تواند بازی را از نو شروع کند.");
+
+    try {
+      const { data, error } = await db.from("game_rooms")
+        .update({
+          board: emptyBoard(),
+          current_turn: "X",
+          status: room.guest_name ? "playing" : "waiting"
+        })
+        .eq("id", room.id)
+        .select().single();
+
+      if (error) throw error;
+      room = data;
+      render();
+    } catch (error) {
+      showError("شروع دوباره ناموفق بود: " + error.message);
+    }
+  }
+
+  async function exitGame() {
+    if (channel) {
+      await db.removeChannel(channel);
+      channel = null;
+    }
+    room = null;
+    mySymbol = "";
+    $("game").classList.add("hidden");
+    $("menu").classList.remove("hidden");
+  }
+
+  $("createBtn").addEventListener("click", createRoom);
+  $("joinBtn").addEventListener("click", joinRoom);
+  $("restartBtn").addEventListener("click", restartGame);
+  $("exitBtn").addEventListener("click", exitGame);
+})();
+</script>
+</body>
+</html>
